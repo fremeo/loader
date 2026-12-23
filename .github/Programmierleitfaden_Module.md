@@ -36,6 +36,12 @@ system/vendor/<hersteller>/<modul>/
 
 Wichtige Grundregel: Das Modul hat immer einen eigenen Bereich unter `system/`, wobei Templates in `system/template/`, Datenbank-Migrationen in `system/migration/` und die PHP-Seiten direkt im `system/`-Ordner liegen.
 
+### Oeffentliche Endpunkte
+
+- Auch PHP-Seiten ohne gleichnamiges Template durchlaufen die zentrale Seitenrechtepruefung. Siehe [Template- und PHP-Vererbung](../system/vendor/fremeo/core/docs/Funktion_getExtends.md).
+- Bei bewusst oeffentlichen Endpunkten wie Webhooks Modulaktivierung und Gastrecht fuer die angeforderte Seite pruefen. Die Standardinstallation erlaubt Gaesten `index__*` ueber das Recht `index__`; abweichende Installationen koennen andere Rechte haben. Alternativ ist eine ausdrueckliche Freigabe der konkreten Seite moeglich. Eine Umbenennung oder Elternvorlage allein ersetzt keine Rechtepruefung.
+- Endpunkt mit der richtigen HTTP-Methode als unangemeldeter Gast ueber die tatsaechliche Route testen; Login-Weiterleitungen und HTML-Ausgaben nicht als erfolgreichen API-Aufruf werten. Endpunktspezifische Schutzmechanismen wie Webhook-Signaturpruefung beibehalten; eine Gastfreigabe ersetzt sie nicht.
+
 ### Gemeinsames Admin-Fenster
 
 `include/window.tpl` stellt einen verschiebbaren modalen Dialog bereit. Mit
@@ -113,6 +119,7 @@ vor dem Capture escapen. Das bestehende Builder-Fenster bleibt eigenstaendig.
 
 ## 6. Seiten und Templates
 
+- Tabellen-IDs standardmaessig als Kopiersymbol statt als sichtbaren Text darstellen, sofern nichts anderes festgelegt ist: Hover zeigt die ID, Klick kopiert sie in die Zwischenablage. Symbolaktionen benoetigen eine zugaengliche Beschriftung.
 - Zu `system/<name>.php` gehört `system/template/<name>.tpl`. Die Seite läuft im Scope von `start.php`: Variablen (`$U`, `$old`, `$f` ...) am Anfang initialisieren, damit nichts aus anderen Dateien der Kette durchsickert.
 - Smarty läuft mit Security-Policy: nur freigegebene PHP-Funktionen (`date`, `count`, `in_array`, `strtolower`, `implode` ...). Was fehlt, im Pfad der PHP-Seite vorbereiten oder in `start.php` freigeben.
 - Ausgabe immer escapen (`|escape`), auch in `data-`-Attributen und JavaScript-Strings (`|escape:'javascript'`).
@@ -126,8 +133,8 @@ vor dem Capture escapen. Das bestehende Builder-Fenster bleibt eigenstaendig.
 ### Verbindlicher AJAX-/Footer-Standard im Workspace
 
 - Neue Workspace-Seiten aller Module werden per AJAX in den bestehenden Workspace-Inhaltsbereich geladen, ohne Navigation oder Dokumentrahmen erneut einzufuegen und ohne die Browseradresse zu aendern. Navigationslinks verwenden `data-workspace-ajax`; direkte Seitenaufrufe bleiben moeglich.
-- Admin-Seiten behalten ihren bisherigen Lade-, Formular- und Aktionsleistenweg. Bestehende Seiten nicht automatisch in den Workspace migrieren; vor einer Umstellung fragen und die ausdrueckliche Zustimmung abwarten.
-- Steuerung und Speichern erfolgen ueber die gemeinsame untere Aktionsleiste des Admin-Rahmens, ausserhalb des scrollbaren Inhalts, ohne Inhaltsueberdeckung. Keine eigene doppelte Speichern-/Abbrechen-Leiste in `inner_body` oder `inner_footer` anlegen. Dialogformulare behalten ihre Aktionen im Fenster.
+- Admin-Seiten werden nicht auf den AJAX-Standard des Workspace umgestellt; dazu nicht nachfragen. Ihre seitenbezogenen Aktionen bleiben erhalten.
+- Steuerung und Speichern erfolgen ueber die gemeinsame untere Aktionsleiste des Workspace-Rahmens, ausserhalb des scrollbaren Inhalts, ohne Inhaltsueberdeckung. Keine eigene doppelte Speichern-/Abbrechen-Leiste in `inner_body` oder `inner_footer` anlegen. Dialogformulare behalten ihre Aktionen im Fenster.
 - **Links:** OK und Abbrechen erscheinen bei `form id="save"`. OK sendet das Formular per AJAX; die Aktion steht als Hidden-Feld im Formular, `D[...]`-Namen vollstaendig registrieren. Abbrechen verwirft Eingaben durch erneutes AJAX-Laden der internen Inhaltsadresse, ohne Schreibaktion oder vollstaendigen Seitenreload.
 - **Rechts:** Paging, Filter und Zusatzaktionen per JavaScript in `workspace-action-extra` einsetzen. Aktionstyp und Formularzuordnung explizit setzen, damit diese nicht versehentlich speichern. Theme-faehige Bootstrap-Klassen verwenden und auf schmalen Ansichten umbrechen lassen.
 - Initialisierung muss beim direkten Aufruf und nach AJAX-Einfuegen funktionieren. Speichern und weitere Seitenanfragen verwenden die geladene Formularaktion, nicht `location.href`. Bestehende Browservalidierung, Aenderungserkennung, Feldnamen-Security, Berechtigungen und Upload-Sperren/Retry erhalten; technische Konflikte vor der Umsetzung abstimmen.
@@ -142,13 +149,14 @@ vor dem Capture escapen. Das bestehende Builder-Fenster bleibt eigenstaendig.
 
 ## 7. Composer und Module
 
+- Module duerfen nicht von einem Template-Modul abhaengen. Ausnahme: Ein Child-Template-Modul darf das Template-Modul, das es erweitert, als Abhaengigkeit deklarieren. Funktionsmodule koennen allgemein angebotene Smarty-Bloecke verwenden, ohne ein bestimmtes Template-Modul vorauszusetzen.
 - Modul-Eltern ausschliesslich mit `extra.module-parent` in `composer.json` deklarieren (z.B. `"extra": {"module-parent": "fremeo/frontend"}`). Das Elternpaket muss auch unter `require` stehen. Paketnamen besitzen keine Vererbungsbedeutung; `__` bleibt nur fuer TPL-Dateien und Theme-Ableitungen bestehen. Globale Patterns und Dienste bleiben unveraendert.
 
 - Composer-Klasse und PHAR liegen ausschliesslich im Loader unter `setup/Composer.php` und `setup/composer.phar`, nie im Core oder als Laufzeitkopien im Cache. Core delegiert Composer-Aktionen ueber `PackageManager`; ohne Setup bleiben Paketliste und Anwendung nutzbar, nur Composer-Aktionen werden mit sichtbarem Hinweis gesperrt. Setup nicht waehrend laufender Paketaktionen ersetzen.
 - Das Setup lädt nur seine Kopie, das Projekt nur die des Cores.
 - In `composer.json` kein eigenes Top-Level-Feld `version` eintragen, auch nicht bei Child-Templates. Composer ermittelt die Paketversion aus Git-Tags bzw. dem VCS-Stand; Versionsbedingungen unter `require` bleiben erhalten. Nach dem letzten GitHub-Tag die naechste fortlaufende Version im Changelog fuehren und alle weiteren Aenderungen bis zum naechsten Tag dort sammeln; beim Taggen muessen Changelog-Version und Tag uebereinstimmen (z.B. `0.1.5` und `v0.1.5`). Kompatibilitaetsgrenzen bei `0.x` pruefen. Bestehende Tags nicht nachtraeglich verschieben.
 - Bei jeder Modulaenderung den Changelog im vorhandenen Format aktualisieren. Fuer Modul-Changelogs das Core-Format `CHANGELOG` mit Versionsabschnitt `#<Version>` ohne Zusatz und Legende verwenden; keine ungesicherte Historie erfinden.
-- Benoetigt eine Aenderung eine neuere Funktion, Datenstruktur oder einen neuen Template-Block eines anderen Moduls oder des Cores, muss dessen Mindestversion unter `require` in der `composer.json` des abhaengigen Moduls angehoben werden. Zuerst die Abhaengigkeit mit der benoetigten Version veroeffentlichen, danach das abhaengige Modul. Keine Versionsanhebung ohne tatsaechlichen Bedarf; kompatible Obergrenzen beibehalten (z.B. `>=0.1.5 <1.0`).
+- Benoetigt eine Aenderung eine neuere Funktion, Datenstruktur oder einen neuen Template-Block einer zulaessigen Abhaengigkeit oder des Cores, muss dessen Mindestversion unter `require` in der `composer.json` des abhaengigen Moduls angehoben werden. Zuerst die Abhaengigkeit mit der benoetigten Version veroeffentlichen, danach das abhaengige Modul. Keine Versionsanhebung ohne tatsaechlichen Bedarf; kompatible Obergrenzen beibehalten (z.B. `>=0.1.5 <1.0`).
 - Vor einer Veroeffentlichung pruefen, dass Composer keine aeltere, funktional unzureichende Abhaengigkeit installieren kann. Ein vorhandenes `composer.lock` muss zum neuen Constraint passen; ein reines `composer install` aktualisiert einen veralteten Lock-Stand nicht automatisch.
 - Bei `0.0.x` beschraenkt `^0.0.4` den Bereich auf `>=0.0.4 <0.0.5`; bei Bedarf eine passende explizite Spanne verwenden.
 
