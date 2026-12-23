@@ -7,8 +7,8 @@ Fachkonzepte der betroffenen Module ebenfalls beruecksichtigen.
 - Neue Workspace-Seiten nach dem gemeinsamen AJAX-/Footer-Standard bauen:
   Inhalte ohne erneuten Rahmen und ohne Aenderung der Browseradresse laden;
   Steuerung und Speichern ueber die gemeinsame untere Aktionsleiste.
-  Admin-Seiten behalten ihren bisherigen Ablauf; bestehende Seiten nicht
-  ungefragt umstellen. Bestaetigte Ergaenzungen des Workspace-Standards im
+  Admin-Seiten werden nicht auf diesen AJAX-Standard umgestellt; nicht
+  nach einer solchen Umstellung fragen. Bestaetigte Ergaenzungen des Workspace-Standards im
   selben Arbeitsschritt in den Richtlinien und im
   [Workspace-Plan](../system/vendor/fremeo/core/docs/Plan_Workspace.md) nachfuehren.
 - Vorhandenen Code und die kleinste passende Loesung bevorzugen; keine einmalig
