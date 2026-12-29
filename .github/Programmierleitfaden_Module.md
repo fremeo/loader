@@ -57,11 +57,40 @@ vor dem Capture escapen. Das bestehende Builder-Fenster bleibt eigenstaendig.
 
 ### Datenbank-Patterns (verbindlich fuer alle Module)
 
+- Fehlt `extra.db_compatible_version` in der Modul-`composer.json`, gilt die Soll-Datenbankversion als `0`. Bei spaeteren Arbeiten am Modul den Eintrag nachtragen; unlesbare oder ungueltige Modulmetadaten sind kein Wert `0`. Einzelheiten zur Versionierung stehen im [Backupplan](../system/vendor/fremeo/core/docs/Plan_Datenbank_Backup.md).
 - Moduleigene Pattern-Definitionen liegen in `system/default/default.pattern.php` als PHP-Datei mit `return [...]`, nicht direkt in `init.php`.
 - `init.php` laedt die Datei in einer isolierten Closure und registriert das zurueckgegebene Array ausschliesslich beim eigenen `$C['<vendor/modul>']['CData']`. Keine gemeinsame `$Pattern`-Variable ueberschreiben: Modulinitialisierungen teilen sich den aufrufenden Scope.
 - Das vom Core bereitgestellte `default.global.pattern.php` bleibt davon getrennt und wird weiterhin zentral fuer jedes Modul registriert. Gemeinsame Definitionen nicht in Moduldateien duplizieren.
 - Benoetigt eine Seite Pattern-Metadaten, liest sie das bereits registrierte Pattern der zustaendigen Modul-CData mit `get_Pattern($pattern)`; die Pattern-Datei nicht erneut einbinden.
 - Beim Auslagern bestehender Patterns alle Pfade, Felder, Typen und Optionen unveraendert erhalten; eine Strukturmigration ist ein eigener Arbeitsschritt.
+
+### Modul-Logging
+
+- Bei der Erstellung und Weiterentwicklung von Modulen fuer fachlich relevante
+  Fehler und andere zu protokollierende Anwendungsereignisse den zentral bereitgestellten
+  PSR-3-/Monolog-Logger des eigenen Moduls verwenden. Der Core stellt ihn
+  vor der `init.php` eines aktiven Moduls bereit; ein eigener Logger oder eine
+  eigene Logdatenbank ist dafuer nicht erforderlich.
+- Ein dem Ereignis entsprechendes PSR-3-Level verwenden, zum Beispiel:
+
+  ```php
+  $C['fremeo/shop']['Logger']->warning(
+      'Artikel {article} konnte nicht gespeichert werden',
+      ['article' => $articleId]
+  );
+  ```
+
+  Der Core ersetzt Platzhalter, ordnet den Eintrag ueber den Logger-Kanal dem
+  Modul zu und speichert Zeitpunkt, Modul-ID, Level und Nachricht in seiner
+  Datenbank. Kontext und Exceptiondetails werden nicht separat gespeichert.
+  PHP-Fehler werden nicht automatisch an Monolog weitergeleitet.
+- Keine Passwoerter, Tokens, Session-IDs oder unnoetige personenbezogene
+  Informationen in Lognachrichten oder Platzhaltern ausgeben. Die Logansicht
+  ist unter System > Log erreichbar. Einzelheiten stehen im
+  [Logging-Plan](../system/vendor/fremeo/core/docs/Plan_Logging.md).
+- KI-Assistenten beruecksichtigen den vorhandenen Logger bei neuen und
+  geaenderten Fehlerpfaden selbststaendig. Fehlermeldungen bleiben fuer
+  Benutzer sichtbar; das Log ergaenzt sie um angemessene technische Details.
 
 ## 1. Grundprinzip: `$D` ist der Datenbaum
 
@@ -155,6 +184,7 @@ vor dem Capture escapen. Das bestehende Builder-Fenster bleibt eigenstaendig.
 - Composer-Klasse und PHAR liegen ausschliesslich im Loader unter `setup/Composer.php` und `setup/composer.phar`, nie im Core oder als Laufzeitkopien im Cache. Core delegiert Composer-Aktionen ueber `PackageManager`; ohne Setup bleiben Paketliste und Anwendung nutzbar, nur Composer-Aktionen werden mit sichtbarem Hinweis gesperrt. Setup nicht waehrend laufender Paketaktionen ersetzen.
 - Das Setup lädt nur seine Kopie, das Projekt nur die des Cores.
 - In `composer.json` kein eigenes Top-Level-Feld `version` eintragen, auch nicht bei Child-Templates. Composer ermittelt die Paketversion aus Git-Tags bzw. dem VCS-Stand; Versionsbedingungen unter `require` bleiben erhalten. Nach dem letzten GitHub-Tag die naechste fortlaufende Version im Changelog fuehren und alle weiteren Aenderungen bis zum naechsten Tag dort sammeln; beim Taggen muessen Changelog-Version und Tag uebereinstimmen (z.B. `0.1.5` und `v0.1.5`). Kompatibilitaetsgrenzen bei `0.x` pruefen. Bestehende Tags nicht nachtraeglich verschieben.
+- Vor jedem Changelog-Eintrag den letzten veroeffentlichten Tag des betreffenden Moduls direkt auf GitHub pruefen, z.B. mit `git ls-remote --tags --refs origin`, und den vorhandenen Abschnitt damit vergleichen. Ein unveroeffentlichter Abschnitt wird weiterverwendet, keine weitere Versionsueberschrift angelegt. Ist der Remote-Stand nicht pruefbar, keine neue Version annehmen; Einschraenkung nennen und Vorgehen abstimmen.
 - Bei jeder Modulaenderung den Changelog im vorhandenen Format aktualisieren. Fuer Modul-Changelogs das Core-Format `CHANGELOG` mit Versionsabschnitt `#<Version>` ohne Zusatz und Legende verwenden; keine ungesicherte Historie erfinden.
 - Benoetigt eine Aenderung eine neuere Funktion, Datenstruktur oder einen neuen Template-Block einer zulaessigen Abhaengigkeit oder des Cores, muss dessen Mindestversion unter `require` in der `composer.json` des abhaengigen Moduls angehoben werden. Zuerst die Abhaengigkeit mit der benoetigten Version veroeffentlichen, danach das abhaengige Modul. Keine Versionsanhebung ohne tatsaechlichen Bedarf; kompatible Obergrenzen beibehalten (z.B. `>=0.1.5 <1.0`).
 - Vor einer Veroeffentlichung pruefen, dass Composer keine aeltere, funktional unzureichende Abhaengigkeit installieren kann. Ein vorhandenes `composer.lock` muss zum neuen Constraint passen; ein reines `composer install` aktualisiert einen veralteten Lock-Stand nicht automatisch.
